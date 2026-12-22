@@ -1,6 +1,7 @@
 function writevtk(OPT::OPT_struct, FE::FE_struct, folder)
     filename = folder * OPT.examples * ".vtk"
 
+    mkpath(folder)
     fid = open(filename, "w")
 
     # Write header

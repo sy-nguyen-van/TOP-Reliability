@@ -26,6 +26,10 @@ function init_FE(OPT::OPT_struct, FE::FE_struct)
         name_file = "Mesh_files/" * OPT.examples
         FE = read_mesh_Abaqus(FE, name_file)
     end
+    # Structured meshes made by the generators: 4-node quads (2D) or 8-node hexahedra (3D)
+    if FE.mesh_input.type in ("generate", "V-frame", "doubleLbracket2d", "Lbracket2d_2_Loads")
+        FE.elem_type = fill(FE.dim == 2 ? :CPS4 : :C3D8, FE.n_elem)
+    end
     # # Compute element volumes and centroidal coordinates
     FE = FE_compute_element_info(FE)
     ## Setup boundary conditions

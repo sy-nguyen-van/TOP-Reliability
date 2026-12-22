@@ -47,13 +47,8 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     )
 
 
-    if OPT.run == true
-        lb = vec([OPT.LB_macro * ones(FE.n_elem); OPT.LB_micro * ones(FE.n_elem)])
-        ub = vec([OPT.UB_macro * ones(FE.n_elem); OPT.UB_micro * ones(FE.n_elem)])
-    else
-        lb = OPT.LB_macro * ones(FE.n_elem)
-        ub = OPT.UB_macro * ones(FE.n_elem)
-    end
+    lb = OPT.LB_macro * ones(FE.n_elem)
+    ub = OPT.UB_macro * ones(FE.n_elem)
     #
     ndv = copy(OPT.n_dv) # Number of design variables
     # Initialize vectors that store current and previous two design iterates
@@ -83,6 +78,7 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     # ===================
     t1 = time() # Start 
     # Open the file for writing
+    mkpath(path_output)
     fid = open(filename, "w")
     # Write header
     println(fid, "Start time: ", Dates.format(now(), "yyyy-mm-dd HH:MM"))
@@ -107,9 +103,6 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     push!(history.iter, iter)
     push!(history.f0val, f0val)
     push!(history.fval, fval)
-    ## ---------Show the 1st plot-------------
-
-    Cube, shape_polygon, ax1, fig1, ax2, fig2, ax3, fig3 = initial_design(OPT::OPT_struct, FE::FE_struct)
     # --------------------
     # ******* MAIN MMA LOOP STARTS *******
     while iter < OPT.options.max_iter
@@ -130,6 +123,7 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
         # Adaptive Scaling Constraint
         cc, ACS = ACS_Call(ACS, iter, OPT)
         fval = cc * (fval + 1) - 1
+        dfdx = cc * dfdx            # the gradient must be scaled like the constraint
         # Function scaling
         f0val = OPT.functions.objective_scale * f0val
         df0dx = OPT.functions.objective_scale * df0dx
@@ -172,7 +166,7 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
 
 
         if iter > 1
-            obj_change = (history.fval[iter] - history.fval[iter-1]) / history.fval[iter-1]
+            obj_change = (history.f0val[iter+1] - history.f0val[iter]) / history.f0val[iter]
             if abs(obj_change) < OPT.options.obj_tol
                 @printf("Objective function convergence tolerance satisfied. \n")
                 println(fid, "Objective function convergence tolerance satisfied")
@@ -189,11 +183,9 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
         # ===Stopping criteria====
         if abs(obj_change) < OPT.options.obj_tol && grf < OPT.options.max_GRF
             @printf("Satisfied stopping criteria. \n")
-            close(fid)
             break
         end
         # =====
-        # show_design_iter(OPT::OPT_struct, FE::FE_struct,Cube, shape_polygon, ax1, fig1, ax2, fig2, ax3, fig3)
         # Open a file in write mode and save the number
 
         open(OPT.examples * "_Iteration.txt", "w") do file

@@ -10,7 +10,7 @@ function build_FE_arrays(model::Dict)
     nelem        = length(elem_ids)
     nen          = length(model["elements"][first(elem_ids)][2])
     FE_elem_node = hcat([model["elements"][eid][2] for eid in elem_ids]...)
-    FE_elem_type = Symbol.((getindex.(values(model["elements"]), 1)))  # convert type strings to symbols
+    FE_elem_type = [Symbol(model["elements"][eid][1]) for eid in elem_ids]  # convert type strings to symbols
 
     return FE_coords, FE_elem_node, FE_elem_type, nelem, nnodes
 end
@@ -27,13 +27,14 @@ function read_mesh_Abaqus(FE::FE_struct, name_file)
     # FE.RollersBC =  model["node_sets"]["RollersBC"]
     # =========
 
+    FE.dim = FE_elem_type[1] in (:CPS3, :CPS4) ? 2 : 3
     FE.coords = FE_coords
     FE.elem_node = FE_elem_node
     FE.elem_type = FE_elem_type
     FE.n_elem = nelem
     FE.n_node = nnodes
 
-    @printf("Imported %d cuboid mesh with %d elements and %d nodes.\n",
+    @printf("Imported %dD mesh with %d elements and %d nodes.\n",
         FE.dim, FE.n_elem, FE.n_node)
     # ================================
 

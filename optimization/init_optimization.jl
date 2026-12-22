@@ -7,19 +7,23 @@ function init_optimization(OPT::OPT_struct, FE::FE_struct)
     # Compute filter radius and search distance
     filter_radius = OPT.parameters.filter_radius_factor * (FE.max_elem_side)
     search_dist = filter_radius - tol
+    OPT.filter_radius = filter_radius
     # Build BallTree for nearest neighbor search
     balltree = BallTree(FE.centroids)
-    OPT_H = zeros(FE.n_elem, FE.n_elem)
+    # (assembled directly as sparse: a dense n_elem x n_elem matrix does not fit in memory in 3D)
+    iH, jH, vH = Int[], Int[], Float64[]
     # Loop over elements
     for iel in 1:FE.n_elem
         near_ele = inrange(balltree, FE.centroids[:, iel], search_dist)
-        dist = sqrt.(sum((FE.centroids[:, near_ele] .- FE.centroids[:, iel]) .^ 2, dims=1))
-        num = 1 .- dist ./ OPT.filter_radius
+        dist = vec(sqrt.(sum((FE.centroids[:, near_ele] .- FE.centroids[:, iel]) .^ 2, dims=1)))
+        num = 1 .- dist ./ filter_radius
         den = sum(num)
-        OPT_H[iel, near_ele] = num / den
+        append!(iH, fill(iel, length(near_ele)))
+        append!(jH, near_ele)
+        append!(vH, num ./ den)
     end
     # Create sparse matrix
-    OPT.H = sparse(OPT_H)
+    OPT.H = sparse(iH, jH, vH, FE.n_elem, FE.n_elem)
     # ==========Initialization of Design variable in MTOP======================
     # Initialize values of dv
     OPT.n_dv = FE.n_elem

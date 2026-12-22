@@ -45,7 +45,7 @@ function kktcheck(m, n, x, y, z, lam, xsi, eta, mu, zet, s, xmin, xmax, df0dx, f
     # residunorm = sqrt(residu'*residu).
     # residumax  = max(abs(residu)).
     #
-    rex = df0dx .+ transpose(dfdx) .* lam .- xsi .+ eta
+    rex = df0dx .+ vec(sum(transpose(dfdx) .* transpose(lam), dims=2)) .- xsi .+ eta
     rey = c .+ d .* y .- mu .- lam
     rez = a0 .- zet .- transpose(a) * lam
     relam = fval .- a * z .- y + s

@@ -1,5 +1,5 @@
 function Call_Ce(dim, E, nu)
-    #---------Plane Strain--------------------------------
+    #---------Plane Stress--------------------------------
 
     if dim == 2
         a = E / (1 - nu^2)

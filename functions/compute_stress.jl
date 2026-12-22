@@ -1,6 +1,6 @@
 function compute_stress(FE::FE_struct)
     sig_vm = zeros(FE.n_elem, FE.nloads)  # Preallocate
-    strain = zeros(6,FE.n_elem, FE.nloads)  # Preallocate
+    strain = zeros(size(FE.B0e, 1), FE.n_elem, FE.nloads)  # Preallocate
     
     for iload in 1:FE.nloads
         U_global = FE.U[:, iload]  # Global displacement vector

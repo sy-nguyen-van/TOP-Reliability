@@ -10,7 +10,7 @@ function volume_fraction(OPT, FE)
     vf_e = vf_e0 .* OPT.filt_rho_e[:]; 
     vf =  sum(vf_e); 
     # compute the design sensitivity
-    grad_vf = vec(transpose(OPT.H) * (vf_e0))
+    grad_vf = vec(transpose(OPT.H) * (OPT.diff_Hea .* vf_e0))
     #----------------------------------
     # output
     OPT.volume_fraction = vf 

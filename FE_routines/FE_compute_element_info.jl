@@ -7,6 +7,15 @@ function FE_compute_element_info(FE::FE_struct)
 
     FE.centroids = zeros(dim, FE.n_elem)
 
+    # local node pairs that form the element edges
+    edges = Dict(:CPS3 => ((1, 2), (2, 3), (3, 1)),
+        :CPS4 => ((1, 2), (2, 3), (3, 4), (4, 1)),
+        :C3D4 => ((1, 2), (2, 3), (3, 1), (1, 4), (2, 4), (3, 4)),
+        :C3D8 => ((1, 2), (2, 3), (3, 4), (4, 1), (5, 6), (6, 7), (7, 8), (8, 5),
+            (1, 5), (2, 6), (3, 7), (4, 8)))
+    FE.max_elem_side = 0.0      # longest element edge
+    FE.max_elem_diag = 0.0      # longest distance between two nodes of an element
+
     for e in 1:FE.n_elem
         # Get element nodes, drop any zero-padding
         nodes = FE.elem_node[:, e]
@@ -15,6 +24,12 @@ function FE_compute_element_info(FE::FE_struct)
         nen = size(coords, 2)
         # Determine element type from FE.elem_type[e]
         el_type = FE.elem_type[e]
+        for (a, b) in edges[el_type]
+            FE.max_elem_side = max(FE.max_elem_side, norm(coords[:, a] - coords[:, b]))
+        end
+        for a in 1:nen, b in 1:a-1
+            FE.max_elem_diag = max(FE.max_elem_diag, norm(coords[:, a] - coords[:, b]))
+        end
         # Centroid = mean of coordinates
         FE.centroids[:, e] .= sum(coords, dims=2)[:] / nen
 

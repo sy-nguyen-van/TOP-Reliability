@@ -15,6 +15,7 @@ function read_inp_mesh(file_path::String)
     current_section = nothing
     current_set_key = nothing
     current_elem_type = nothing
+    current_set_generate = false    # "generate" keyword: data lines are first, last, step
 
     open(file_path, "r") do io
         for line in eachline(io)
@@ -44,6 +45,7 @@ function read_inp_mesh(file_path::String)
                 instname = m2 === nothing ? "" : m2.captures[1]
                 current_set_key = instname == "" ? setname : "$(setname)"
                 node_sets[current_set_key] = Int[]
+                current_set_generate = occursin(r"(?i),\s*generate\b", line)
                 current_section = :nset
                 continue
 
@@ -75,12 +77,12 @@ function read_inp_mesh(file_path::String)
                 end
 
             elseif current_section == :nset && current_set_key !== nothing
-                parts = split(line, ',')
-                for p in parts
-                    p = strip(p)
-                    if !isempty(p)
-                        push!(node_sets[current_set_key], parse(Int, p))
-                    end
+                ids = [parse(Int, strip(p)) for p in split(line, ',') if !isempty(strip(p))]
+                if current_set_generate
+                    step = length(ids) >= 3 ? ids[3] : 1
+                    append!(node_sets[current_set_key], ids[1]:step:ids[2])
+                else
+                    append!(node_sets[current_set_key], ids)
                 end
             end
         end

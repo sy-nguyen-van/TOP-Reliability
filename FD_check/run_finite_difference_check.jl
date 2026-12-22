@@ -14,6 +14,7 @@ function run_finite_difference_check(OPT::OPT_struct, FE::FE_struct, check_cost_
             grad_const_0, grad_const_i = fd_check_constraint(OPT::OPT_struct, FE::FE_struct)
         end
     end
+    mkpath(path_output)
     # Vector of index of dv
 
         x = LinRange(1, FE.n_elem, FE.n_elem)

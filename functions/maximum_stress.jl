@@ -27,7 +27,9 @@ function maximum_stress(OPT, FE)
     q = 2.5
     slim = OPT.functions.stress_limit
 
-    re, dredrhof = relaxdens(OPT.filt_rho_e, p, q, rhomin, "stdpq")
+    re, dredrhof = relaxdens(max.(OPT.filt_rho_e, rhomin), p, q, rhomin, "stdpq")
+    # below the floor rhomin (avoids an infinite slope at zero density) re is constant
+    dredrhof = dredrhof .* (OPT.filt_rho_e .> rhomin)
 
     FE.svm = re .* se
 
@@ -42,7 +44,7 @@ function maximum_stress(OPT, FE)
 
     P = OPT.aggregation_power
     g = sum(vec(phi) .^ P)^(1 / P)
-    dgdphi_vec = (vec(phi) ./ P) .^ (P - 1)
+    dgdphi_vec = (vec(phi) ./ g) .^ (P - 1)   # derivative of the P-norm
 
     dgdphi = reshape(dgdphi_vec, size(h))
 
@@ -62,7 +64,7 @@ function maximum_stress(OPT, FE)
             B0e = FE.B0e[:, :, j]
              Ce = FE.Ce[:, :, j] # Constitute matrix
             sigma = Ce * B0e * Ue
-            MeUe = B0e' * C * V * sigma
+            MeUe = B0e' * Ce * V * sigma
 
             FE.dJdu[e_dof, iload] = FE.dJdu[e_dof, iload] -      dgdphi[j, iload] * dphidh[j, iload] * dhds[j, iload] * (FE.svm[j, iload] / se[j, iload]^2) * MeUe
         end
@@ -98,8 +100,8 @@ function maximum_stress(OPT, FE)
             lTdku[:, iload]
     end
 
-    # Apply filtering
-    grad_g = OPT.H' * grad_g
+    # Chain rule through projection and filter
+    grad_g = OPT.H' * (OPT.diff_Hea .* grad_g)
 
     # --------------------------------------------------------------
     # Save results

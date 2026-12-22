@@ -74,14 +74,14 @@ function compute_predefined_node_sets(FE::FE_struct, requested_node_set_list)
     tol = maximum(abs.(FE.coord_max .- FE.coord_min)) / 1e6
     minX = FE.coord_min[1]
     maxX = FE.coord_max[1]
-    avgX = (maxX - minX) / 2
+    avgX = (maxX + minX) / 2
     minY = FE.coord_min[2]
     maxY = FE.coord_max[2]
-    avgY = (maxY - minY) / 2
+    avgY = (maxY + minY) / 2
     if FE.dim == 3
         minZ = FE.coord_min[3]
         maxZ = FE.coord_max[3]
-        avgZ = (maxZ - minZ) / 2
+        avgZ = (maxZ + minZ) / 2
     end
     # ---------------------------------------------------
     size_list = length(requested_node_set_list)
@@ -178,11 +178,11 @@ function compute_predefined_node_sets(FE::FE_struct, requested_node_set_list)
             elseif requested_node_set_list[i] == "RF_edge"
                 FE.node_set.RF_edge = findall(coord_x .> maxX - tol .&& coord_z .> maxZ - tol)
             elseif requested_node_set_list[i] == "TL_edge"
-                FE.node_set.TL_edge = findall(coord_y .> maxY - tol .&& coord_x .< minX - tol)
+                FE.node_set.TL_edge = findall(coord_y .> maxY - tol .&& coord_x .< minX + tol)
             elseif requested_node_set_list[i] == "TR_edge"
                 FE.node_set.TR_edge = findall(coord_y .> maxY - tol .&& coord_x .> maxX - tol)
             elseif requested_node_set_list[i] == "BL_edge"
-                FE.node_set.BL_edge = findall(coord_y .< minY + tol .&& coord_x .< minX - tol)
+                FE.node_set.BL_edge = findall(coord_y .< minY + tol .&& coord_x .< minX + tol)
             elseif requested_node_set_list[i] == "BR_edge"
                 FE.node_set.BR_edge = findall(coord_y .< minY + tol .&& coord_x .> maxX - tol)
                 # == Points ==
@@ -336,7 +336,7 @@ function compute_predefined_node_sets(FE::FE_struct, requested_node_set_list)
                 if nel_odd[1] || nel_odd[2] || nel_odd[3] # # of x,y or z elements is odd
                     @warn(msg_odd_n_elem, [])
                 end
-                FE.node_set.C_pt = findall(coord_z .< minZ + tol .&& coord_z .> maxZ - tol .&&
+                FE.node_set.C_pt = findall(coord_z .> avgZ - tol .&& coord_z .< avgZ + tol .&&
                                            coord_y .> avgY - tol .&& coord_y .< avgY + tol .&&
                                            coord_x .> avgX - tol .&& coord_x .< avgX + tol)
             end

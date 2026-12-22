@@ -7,18 +7,15 @@ function compliance(OPT::OPT_struct, FE::FE_struct)
     # # compute the compliance
     c = dot(FE.U, FE.P)
     # compute the design sensitivity
-    Ke = FE.Ke
-    dKe = FE.dKe  # !!!!!!!!!
-    Ue = permutedims(
-        repeat(transpose(FE.U[Int.(FE.edofMat)]), 1, 1, FE.n_edof)
-        , [1, 3, 2])
-    Ue_trans = permutedims(Ue, [2, 1, 3])
-
-    grad_c_ = reshape(sum(
-            sum(- Ue_trans .* (dKe .* Ue), dims=1), dims=2), 1, FE.n_elem)
+    # dc/d(rho_e) = - dpen_e * ue' * Ke * ue   (summed over the load cases)
+    grad_c_ = zeros(FE.n_elem)
+    for iload in 1:FE.nloads, e in 1:FE.n_elem
+        Ue = FE.U[Int.(FE.edofMat[e, :]), iload]
+        grad_c_[e] -= OPT.dpen_rho_e[e] * dot(Ue, FE.Ke[:, :, e] * Ue)
+    end
     ## =======================================================
 
-    grad_c = transpose(OPT.H) * (grad_c_[:])
+    grad_c = transpose(OPT.H) * (OPT.diff_Hea .* grad_c_)  # filter + projection
     #----------------------
 
     # save these values in the OPT structure
