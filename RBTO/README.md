@@ -68,7 +68,7 @@ rồi áp dụng quy tắc dây chuyền $\dfrac{\partial G}{\partial\rho}=H^T\l
 1. Lọc, chiếu, lắp $K_0$, phân tích Cholesky, tính $A$, $a$.
 2. FORM cho từng trạng thái giới hạn, khởi động từ MPP của vòng trước.
 3. Tính $\beta$, $d\beta/d\rho$, $V$, $dV/d\rho$.
-4. Cập nhật $\rho$ bằng MMA (`optimization/mma1999.jl`).
+4. Cập nhật $\rho$ bằng MMA (`optimization/mma1999.jl`). Nếu một bước làm ràng buộc xấu đi rõ rệt (ví dụ đứt thanh mảnh) thì bỏ bước đó, giảm nửa giới hạn di chuyển và khởi động lại MMA.
 5. Lặp tới khi $V$ dừng và ràng buộc thỏa 3 vòng liên tiếp, rồi tăng hệ số chiếu 1 → 32.
 
 ## 6. Tệp

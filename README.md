@@ -46,6 +46,35 @@ Run the 2D cantilever example. It compares deterministic (DTO) and reliability-b
 julia --startup-file=no -t 5 --gcthreads=5 run_RBTO_cantilever2d.jl
 ```
 
+### Example results
+
+Cantilever of 100 × 50 mm, 80 × 40 Quad4 elements, clamped on the left and loaded at the middle of the right edge. Random variables (mean, standard deviation):
+
+| Variable | Distribution | Mean | Std |
+|---|---|---|---|
+| Vertical load P1 (N) | Gumbel | 1000 | 150 |
+| Axial load P2 (N) | Normal | 200 | 80 |
+| Young's modulus E (MPa) | Lognormal | 119 000 | 11 900 |
+
+P1 and P2 have a correlation of 0.3 in standard-normal space. The compliance limit is 6 times, and the displacement limit 3.8 times, the mean response of the fully solid domain. Monte Carlo uses 5 million samples.
+
+| Design | Limit state | Volume fraction | β (FORM) | Pf (FORM) | Pf (Monte Carlo) | Iterations |
+|---|---|---|---|---|---|---|
+| DTO, mean values | Compliance | 0.142 | 0.15 | 4.40e-1 | 4.46e-1 | 99 |
+| RBTO-RIA, β_t = 2 | Compliance | 0.250 | 2.00 | 2.27e-2 | 2.32e-2 | 88 |
+| RBTO-RIA, β_t = 3 | Compliance | 0.390 | 3.00 | 1.35e-3 | 1.34e-3 | 91 |
+| RBTO-PMA, β_t = 3 | Compliance | 0.391 | 3.00 | 1.35e-3 | 1.39e-3 | 90 |
+| RBTO-RIA, β_t = 3, two constraints | Compliance | 0.390 | 3.00 | 1.35e-3 | 1.36e-3 | 92 |
+| | Displacement | | 3.18 | 7.42e-4 | 7.48e-4 | |
+
+* The deterministic design satisfies the limit at the mean values but fails with a probability of about 45%. Reaching β = 3 takes about 2.7 times its volume.
+* RIA and PMA lead to nearly the same design, and FORM agrees with Monte Carlo to within about 3%.
+* With two constraints, compliance governs. The displacement constraint is satisfied with a small margin.
+
+![Optimized designs](outputs/RBTO_cantilever2d/designs.png)
+
+![Convergence history](outputs/RBTO_cantilever2d/convergence.png)
+
 ## Notes
 
 * Linear element formulations are implemented for all supported types; higher-order elements are not yet included

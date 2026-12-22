@@ -17,7 +17,7 @@ end
 
 function optimize_topology(M::RBTOModel, X::RandomVector, limits::Vector{<:LimitState};
     mode=:RIA, beta_t=3.0, x_det=mean_vector(X), dv0=0.5, move=0.1,
-    beta_H_steps=[1.0, 2.0, 4.0, 8.0, 16.0, 32.0], max_inner=50, tol=1e-3, feas_tol=1e-3,
+    beta_H_steps=[1.0, 2.0, 4.0, 8.0, 16.0, 32.0], max_inner=50, tol=1e-3, feas_tol=1e-3, reject_tol=0.02,
     label=string(mode), verbose=true)
 
     mode in (:RIA, :PMA, :DTO) || error("Unknown mode $mode")
@@ -62,22 +62,34 @@ function optimize_topology(M::RBTOModel, X::RandomVector, limits::Vector{<:Limit
         S = analyze(M, x, bH)
         vol, dvol = volume_and_grad(M, S)
         c, dc, nit = constraints(S)
-        small = 0
+        small, kmma, mv = 0, 0, move
         while k < max_inner
             k += 1
+            kmma += 1
             iter += 1
             push!(hist, [iter, vol, maximum(c), bH, nit])
-            xmin, xmax = max.(0.0, x .- move), min.(1.0, x .+ move)
+            xmin, xmax = max.(0.0, x .- mv), min.(1.0, x .+ mv)
             # objective scaled to O(100), as recommended for MMA
-            out = mma1999(m, n, k, x, xmin, xmax, xold1, xold2, 100 * vol, 100 * dvol, zeros(n),
+            out = mma1999(m, n, kmma, x, xmin, xmax, xold1, xold2, 100 * vol, 100 * dvol, zeros(n),
                 c, dc, zeros(m, n), low, upp, 1.0, zeros(m), 1000 * ones(m), ones(m))
+            xnew = clamp.(vec(out[1]), 0.0, 1.0)
+            Snew = analyze(M, xnew, bH)
+            warm_old = copy(warm)
+            cnew, dcnew, nit = constraints(Snew)
+            # Safeguard: a step that breaks a thin member makes the constraint jump and the
+            # gradient vanish, with no way back. Reject it, shorten the step, restart MMA.
+            if maximum(cnew) > max(reject_tol, maximum(c)) && mv > 1e-3
+                warm .= warm_old
+                mv /= 2
+                kmma, small = 0, 0
+                continue
+            end
             low, upp = out[10], out[11]
             xold2, xold1 = xold1, x
-            x = clamp.(vec(out[1]), 0.0, 1.0)
+            mv = min(1.2 * mv, move)
             vol_old = vol
-            S = analyze(M, x, bH)
+            x, S, c, dc = xnew, Snew, cnew, dcnew
             vol, dvol = volume_and_grad(M, S)
-            c, dc, nit = constraints(S)
             # stop when the volume is stationary at a feasible point, 3 times in a row
             small = abs(vol - vol_old) < tol * vol && maximum(c) < feas_tol ? small + 1 : 0
             if small >= 3
