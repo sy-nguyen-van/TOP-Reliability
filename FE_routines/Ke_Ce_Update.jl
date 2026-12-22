@@ -22,7 +22,6 @@ function Ke_Ce_Update!(FE_Ce, FE_Ke, FE_B0e,
                 Ce = Call_Ce(FE_dim, FE_material_E, FE_material_nu)
                 FE_Ce[:, :, e] = Ce
                 #--------------------------------------------------------
-                # Voigt matrix for von Mises stress computation
                 # loop over Gauss Points
                 for i in 1:num_gauss_pt
                     xi = gauss_pt[i]

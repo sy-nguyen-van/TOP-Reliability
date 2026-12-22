@@ -60,6 +60,7 @@ end
         @test Set((xD[1], xN[1])) == Set(extrema(F.coords[1, :]))
         @test F.max_elem_side ≈ 0.5 * sqrt(2)
         O.pen_rho_e = ones(F.n_elem)                    # fully solid
+        O.filt_rho_e = ones(F.n_elem)
         FE_analysis(O, F)
         tip = -mean(F.U[2 .* F.NeumannBC, 1])
         L, H = (F.coord_max - F.coord_min)[1:2]
@@ -69,8 +70,6 @@ end
         @test isapprox(tip, beam; rtol=0.05)
         R = sum(F.P[2 .* F.DirichletBC, 1])
         @test isapprox(R, P; rtol=1e-6)                 # equilibrium
-        F, strain = compute_stress(F)
-        @test size(strain) == (3, F.n_elem, 1) && all(isfinite, F.svm)
         nf, eu, es = patch_error(F, x -> any(abs.(x[1:2] - F.coord_min[1:2]) .< 1e-9) ||
                                          any(abs.(x[1:2] - F.coord_max[1:2]) .< 1e-9))
         @test nf > 0 && eu < 1e-9 && es < 1e-9
@@ -107,48 +106,33 @@ end
         @test F.max_elem_side ≈ 5
         @test all(O.H.nzval .> 0) && all(sum(O.H, dims=2) .≈ 1)
         @test nnz(O.H) > F.n_elem                       # the filter reaches the neighbours
-        O.functions.stress_limit = [10.0]
         O.beta_min = O.beta_max = 4.0
-        for fun in (volume_fraction, compliance, maximum_stress)
+        for fun in (volume_fraction, compliance)
             err = check_gradient(fun, O, F)
             @printf("%-16s max relative gradient error %.1e\n", fun, err)
             @test err < 1e-5
         end
     end
 
-    @testset "MMA loop: $objective / $constraint" for (objective, constraint, scale) in
-                                             (("compliance", "volume_fraction", 100.0), ("volume_fraction", "maximum_stress", 1.0))
+    @testset "MMA loop: compliance / volume_fraction" begin
         O, F = load_model("Lbracket2d"; prepare=function (O, F)
             O.fd_check = 1
             O.functions.volume_fraction_limit = 0.4
         end)
         O.dv = fill(0.7, F.n_elem)
-        O.functions.objective, O.functions.constraints = objective, constraint
-        O.functions.objective_scale = scale
+        O.functions.objective_scale = 100.0
         O.beta_min = O.beta_max = 2.0
         O.options.max_iter = 40
-        # stress limit: 1.5 x the largest stress of the initial design
-        if constraint == "maximum_stress"
-            O.functions.stress_limit = [1.0]
-            perform_analysis(O, F)
-            maximum_stress(O, F)
-            O.functions.stress_limit = [1.5 * O.true_stress_fatigue_max]
-        end
         hist = mktempdir() do d
             cd(() -> redirect_stdout(() -> runmma(O, F, copy(O.dv), d * "/out/")[3], devnull), d)
         end
-        @printf("%s / %s: objective %.4e -> %.4e, final constraint %+.2e\n", objective, constraint,
+        @printf("compliance %.4e -> %.4e, final volume constraint %+.2e\n",
             hist.f0val[1], hist.f0val[end], hist.fval[end])
         @test all(isfinite, hist.f0val)
         @test hist.fval[end] < 0.02
-        # the constrained designs must beat the uniform design of the same volume
-        if objective == "compliance"
-            O.dv = fill(O.volume_fraction, F.n_elem)
-            c_opt = hist.f0val[end]
-            perform_analysis(O, F)
-            @test c_opt < 0.9 * compliance(O, F)[1]
-        else
-            @test hist.f0val[end] < 0.8 * hist.f0val[1]
-        end
+        # the optimized design must beat the uniform design of the same volume
+        O.dv = fill(O.volume_fraction, F.n_elem)
+        perform_analysis(O, F)
+        @test hist.f0val[end] < 0.9 * compliance(O, F)[1]
     end
 end

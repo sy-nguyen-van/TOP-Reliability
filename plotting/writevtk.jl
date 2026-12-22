@@ -48,18 +48,14 @@ function writevtk(OPT::OPT_struct, FE::FE_struct, folder)
         println(fid, vtk_type)
     end
     # ====================
-    n_scalar_fields = FE.nloads # density + stress
+    n_scalar_fields = 1 # density
     # Write elemental density
     println(fid, "CELL_DATA " * string(FE.n_elem) * " ")
     println(fid, "FIELD FieldData  ", n_scalar_fields)
     # ========
-    # Write elemental STRESS
-    for iload in 1:FE.nloads
-        println(fid, "stress_iload_" * string(iload) * " 1 ", FE.n_elem, " float ")
-        for iel in 1:FE.n_elem
-            stress = FE.svm[iel, iload]
-            println(fid, stress, " ")
-        end
+    println(fid, "density 1 ", FE.n_elem, " float ")
+    for iel in 1:FE.n_elem
+        println(fid, OPT.filt_rho_e[iel])
     end
     # ========
     println(fid, "POINT_DATA ", FE.n_node)

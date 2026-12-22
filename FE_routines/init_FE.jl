@@ -43,11 +43,8 @@ function init_FE(OPT::OPT_struct, FE::FE_struct)
     # Material elasticity tensor
     if FE.dim == 2
         FE.Ce = SharedArray{Float64}(3, 3, FE.n_elem)
-        FE.V = [1 -1/2 0; -1/2 1 0; 0 0 3]
     elseif FE.dim == 3
         FE.Ce = SharedArray{Float64}(6, 6, FE.n_elem)
-        FE.V = [1 -1/2 -1/2 0 0 0; -1/2 1 -1/2 0 0 0; -1/2 -1/2 1 0 0 0;
-            0 0 0 3 0 0; 0 0 0 0 3 0; 0 0 0 0 0 3]
     end
     # inititalize element stiffness matrices
     FE.Ke = SharedArray{Float64}(FE.n_edof, FE.n_edof, FE.n_elem)

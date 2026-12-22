@@ -5,13 +5,6 @@ mutable struct History_Opt
     fval::Vector{Float64}
     grf::Vector{Float64}
 end
-# Define struct for Adaprive Constraint Scaling 
-mutable struct ACS_Opt
-    use::Bool
-    alpha_osc::Float64
-    alpha_no_osc::Float64
-    c::Vector{Float64}
-end
 # Define struct for Moving of Asymptotes's Parameter
 mutable struct MMA_Opt
     version::Int64
@@ -26,15 +19,6 @@ end
 function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     # Initialize history object
     history = History_Opt([], [], [], [])
-    # -----------Adaptive constraint scaling
-    ACS = ACS_Opt(true, 0.8, 1, [])
-
-    if (OPT.functions.objective == "maximum_damage" || OPT.functions.objective == "maximum_damage_SGs"
-        || OPT.functions.objective == "maximum_stress" || OPT.functions.objective == "maximum_stress_SGs"
-        || OPT.functions.objective == "compliance" || OPT.functions.objective == "compliance"
-    )
-        ACS.use = false
-    end
 
     ncons = OPT.functions.ncons
     MMA = MMA_Opt(
@@ -88,8 +72,8 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
 
     println(fid, "Objective: ", OPT.functions.objective)
     println(fid, "Constraint: ", OPT.functions.constraints)
-    println(fid, "E = ", FE.material.E, " (MPa); nu = ", FE.material.nu, "; Relax stress power = ", OPT.relax_power, "; P-norm = ", OPT.aggregation_power, "; Max Iter = ", OPT.options.max_iter)
-    println(fid, "F = ", OPT.load_amplitude, " (N); Stress limit = ", OPT.functions.stress_limit, " (MPa)")
+    println(fid, "E = ", FE.material.E, " (MPa); nu = ", FE.material.nu, "; Max Iter = ", OPT.options.max_iter)
+    println(fid, "F = ", OPT.load_amplitude, " (N)")
     # =============================================
     println(fid, "Start topology optimization:")
 
@@ -108,22 +92,9 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     while iter < OPT.options.max_iter
         OPT.iter = iter
         iter = iter + 1
-        if OPT.run_stress
-            if all(OPT.true_stress_fatigue_max .<= 1.2 * OPT.functions.stress_limit)
-                step_fac = 2.0
-            else
-                step_fac = 1.0
-            end
-        else
-            step_fac = 1.0
-        end
-        mlb = max.(lb, x .- step_fac * ml_step)
-        mub = min.(ub, x .+ step_fac * ml_step)
+        mlb = max.(lb, x .- ml_step)
+        mub = min.(ub, x .+ ml_step)
 
-        # Adaptive Scaling Constraint
-        cc, ACS = ACS_Call(ACS, iter, OPT)
-        fval = cc * (fval + 1) - 1
-        dfdx = cc * dfdx            # the gradient must be scaled like the constraint
         # Function scaling
         f0val = OPT.functions.objective_scale * f0val
         df0dx = OPT.functions.objective_scale * df0dx
@@ -150,14 +121,9 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
         # convergence to 0-1 design.
         grf = (4 / sum(FE.elem_vol)) * dot(OPT.dv[OPT.index_dv_macro] .* (1 .- OPT.dv[OPT.index_dv_macro]), FE.elem_vol)
 
-        out_const = OPT.true_h_max - 1
-
-        if OPT.functions.constraints == "volume_fraction"
-            out_const = fval
-        end
+        out_const = fval
         push!(history.iter, iter)
         push!(history.f0val, f0val)
-        # push!(history.fval, fval) 
         push!(history.fval, out_const)
         push!(history.grf, grf)
         ## Compute norm of KKT residual vector
@@ -194,7 +160,6 @@ function runmma(OPT::OPT_struct, FE::FE_struct, x0, path_output)
     end
 
     println(fid, "The final volume fraction is: ", round(OPT.volume_fraction, digits=3))
-    println(fid, "The final maximum von Mises: ", round(OPT.true_stress_fatigue_max, digits=3), " (MPa)")
     println(fid, "End time: ", Dates.format(now(), "yyyy-mm-dd HH:MM"))
 
     println(fid, "Total executing time: ", round(time() - t1, digits=3), " (s)")

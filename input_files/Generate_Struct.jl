@@ -9,7 +9,6 @@ mutable struct OPT_functions
     volume_fraction_limit::Float64
     constraints_scale::Float64
     ncons::Int64
-    stress_limit::Vector{Float64}
     fatigue_limit::Float64
     fatigue_strength_coeff::Float64
 end
@@ -63,20 +62,13 @@ mutable struct OPT_struct
     grad_compliance::Vector{Float64}
     volume_fraction::Float64
     grad_volume_fraction::Vector{Float64}
-    approx_h_max::Float64
-    true_h_max::Float64
-    true_stress_fatigue_max::Float64
-    grad_stress_fatigue::Vector{Float64}
     run_multi_scales::Bool
-    run_stress::Bool
     run_SGs::Bool
     run_fatigue::Bool
-    aggregation_power::Int64
     scaled_power::Float64
     load_amplitude::Float64
     time_points::Int64
     load_hist::Matrix{Float64}
-    relax_power::Float64
     duration::Float64    # Hours
     life_constraint::Float64    # Hours
     Coeffs::Matrix{Float64}
@@ -211,7 +203,6 @@ mutable struct FE_struct
     Ke::SharedArray{Float64}
     dKe::SharedArray{Float64}
     B0e::Array{Float64}
-    V::Matrix{Float64}
     sK_penal::Vector{Float64}
     coord_min::Vector{Float64}
     coord_max::Vector{Float64}
@@ -219,7 +210,6 @@ mutable struct FE_struct
     elem_node::Matrix{Int}
     centroids::Matrix{Float64}
     edofMat::Matrix{Float64}
-    svm::Matrix{Float64}
     life::Vector{Float64}
     De::Vector{Float64}
     dJdu::Matrix{Float64}
@@ -340,7 +330,6 @@ function Generate_Struct()
         SharedArray{Float64}(1, 1, 1),  # Ke 
         SharedArray{Float64}(1, 1, 1),  # dKe 
         zeros(1, 1, 1),  # B0e 
-        zeros(1, 1),  # V
         rand(1),  # sK_penal
         rand(1),  # coord_min
         rand(1),  # coord_max
@@ -348,7 +337,6 @@ function Generate_Struct()
         rand(Int, 3, 3),  # elem_node    
         zeros(1, 1),   # centroids
         zeros(1, 1),   # edofMat
-        rand(1, 1),  # FE_svm
         rand(1), # FE.life
         rand(1), # FE.De
         zeros(1, 1),   # dJdu
@@ -366,7 +354,6 @@ function Generate_Struct()
         0.3,    # volume_fraction_limit
         1.0,    # constraints_scale
         1,      # n_func
-        rand(1),       # stress_limit
         1.0,       # fatigue_limit
         1.0 #fatigue_strength_coeff
     )
@@ -418,20 +405,13 @@ function Generate_Struct()
         rand(1),    # grad_compliance
         1.0,    # volume_fraction
         rand(1),    # grad_volume_fraction
-        0.0,    # approx_h_max::Float64
-        0.0,    # true_h_max::Float64
-        0.0,    # true_stress_fatigue_max::Float64
-        rand(1),    # grad_stress_fatigue::Vector{Float64}
         true,       # run_multi_scales
-        true,       # run_stress
         true,        # run_SGs
         false,
-        10,         # aggregation_power
         -0.0909,  # scaled_power
         10,        #       load_amplitude::Float64
         1000,        #       time_points::Int64
         rand(1, 1),        #       load_hist::Vector{Float64}
-        0.5, # relax_power
         1.0,    #     duration::Float64    # Hours
         10000 ,    #       life_constraint::Float64    # Hours
         rand(1,1),  # Coeffs

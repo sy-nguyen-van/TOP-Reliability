@@ -21,8 +21,6 @@ function inputs_Lbracket2d(OPT::OPT_struct, FE::FE_struct)
     OPT.options.max_GRF = 0.15
     # ====
     OPT.parameters.init_dens_macro = 0.5  # initial macro density
-    OPT.functions.stress_limit = [992]
-    OPT.aggregation_power = 10
     # =======================================================================        
     ## Optimization problem definition
     # functions:
@@ -30,10 +28,10 @@ function inputs_Lbracket2d(OPT::OPT_struct, FE::FE_struct)
     OPT.functions.objective_scale = 1.0        # Scale factor for objective function
     OPT.functions.constraints_scale = 1.0      # Scale factor for constraints function
     OPT.functions.ncons = 1                    # Number of constraints
-    volume_fraction_limit = 0.15               # Volume fraction limit's value
+    OPT.functions.volume_fraction_limit = 0.15               # Volume fraction limit's value
     ## ===============Choosing the objective and constraints functions================
-    OPT.functions.objective = "volume_fraction"       # volume_fraction_multi_scales    
-    OPT.functions.constraints = "maximum_stress"
+    OPT.functions.objective = "compliance"
+    OPT.functions.constraints = "volume_fraction"
     ## =======================================================================        
     ## Penalization and filtering parameters 
     # Penalization scheme 

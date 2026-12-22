@@ -34,8 +34,6 @@ function init_optimization(OPT::OPT_struct, FE::FE_struct)
         OPT.dv = vec(OPT.parameters.init_dens_macro * ones(FE.n_elem, 1))
     end
     # =================================================================
-    OPT.grad_stress_fatigue = zeros(FE.n_elem)  
     OPT.grad_volume_fraction = zeros(FE.n_elem)  
-    FE.svm = zeros(FE.n_elem, FE.nloads)
     return OPT, FE
 end

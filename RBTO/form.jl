@@ -30,25 +30,33 @@ function form_ria(gfun, X::RandomVector; u0=zeros(length(X)), tol=1e-8, max_iter
     G, g, x = limit_state_u(gfun, X, u)
     G0 = max(abs(limit_state_u(gfun, X, zeros(length(X)))[1]), 1e-3)  # scale of G
     c = 0.0
+    res_old, damp = Inf, 1.0
     for it in 1:max_iter
         gn = norm(g)
         (isfinite(gn) && gn > 0) || return FormResult(NaN, G, u, x, zero(u), gn, it, false)
         alpha = -g / gn
         beta = dot(alpha, u)
-        if abs(G) <= tol * G0 && norm(u - beta * alpha) <= tol * max(1, norm(u))
+        res = norm(u - beta * alpha)        # optimality: u parallel to -grad G
+        if abs(G) <= tol * G0 && res <= tol * max(1, norm(u))
             return FormResult(beta, G, u, x, alpha, gn, it, true)
         end
         d = ((dot(g, u) - G) / gn^2) * g - u
         c = max(c, 2 * norm(u) / gn, 1 / gn)
         m0 = 0.5 * dot(u, u) + c * abs(G)
         slope = dot(u, d) - c * abs(G)      # directional derivative of m (< 0)
-        s = 1.0
+        # Next to the MPP the decrease of m drowns in round-off: take plain HL-RF steps there,
+        # shortened as long as they oscillate around the solution instead of converging
+        roundoff = abs(slope) < 1e-9 * max(1, m0)
+        if roundoff && res > 0.8 * res_old
+            damp = max(damp / 2, 1 / 16)
+        end
+        s = roundoff ? damp : 1.0
+        res_old = res
         while true
             un = u + s * d
             Gn, gnew, xn = limit_state_u(gfun, X, un)
             m = 0.5 * dot(un, un) + c * abs(Gn)
-            # round-off slack: close to the MPP both sides agree to machine precision
-            if s < 1e-6 || (isfinite(m) && m <= m0 + 1e-4 * s * slope + 1e-13 * max(1, m0))
+            if s < 1e-6 || roundoff || (isfinite(m) && m <= m0 + 1e-4 * s * slope + 1e-13 * max(1, m0))
                 u, G, g, x = un, Gn, gnew, xn
                 break
             end

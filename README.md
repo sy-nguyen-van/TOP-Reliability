@@ -75,6 +75,23 @@ P1 and P2 have a correlation of 0.3 in standard-normal space. The compliance lim
 
 ![Convergence history](outputs/RBTO_cantilever2d/convergence.png)
 
+## RBDO examples
+
+The `RBDO/` folder has three small problems to start with: a mathematical benchmark, a cantilever beam and a ten-bar truss. Each one compares the deterministic design with RBDO by RIA and PMA, including accuracy against Monte Carlo and the number of limit state calls. Formulation and results are in [RBDO/README.md](RBDO/README.md) (in Vietnamese).
+
+```
+julia --startup-file=no run_RBDO_examples.jl
+julia --startup-file=no RBDO/verify_rbdo.jl
+```
+
+## Verifying the FEM code
+
+Checks the Abaqus mesh reader, patch tests (Tri3, Quad4, Hex8), beam theory, analytical gradients and the MMA loop:
+
+```
+julia --startup-file=no verify_FEM.jl
+```
+
 ## Notes
 
 * Linear element formulations are implemented for all supported types; higher-order elements are not yet included
