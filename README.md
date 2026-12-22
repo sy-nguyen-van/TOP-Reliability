@@ -14,6 +14,37 @@ This repository provides a Finite Element Method (FEM) implementation in Julia, 
 * Modular and extensible design for experimenting with new elements
 * Original MRF functionality retained
 
+* Reliability-based topology optimization (RBTO) with the first-order reliability method (FORM), see below
+
+## Reliability-based topology optimization (RBTO-FORM)
+
+The `RBTO/` folder minimizes the structural volume under a reliability constraint, with random loads and a random Young's modulus:
+
+```
+min V(ρ)   subject to   β_j(ρ) ≥ β_t     (equivalently  Pf_j ≈ Φ(-β_j) ≤ Φ(-β_t))
+```
+
+* Random variables: normal, lognormal and Gumbel, optionally correlated
+* Limit states: compliance and displacement, one or several at a time
+* Reliability analysis: reliability index approach (RIA, improved HL-RF) or performance measure approach (PMA)
+* Analytical (adjoint) sensitivity `dβ/dρ = (∂G/∂ρ) / |∇u G|` at the most probable point, used by MMA
+* One stiffness factorization per design iteration: the FORM iterations need no additional FE solution
+
+The formulation, derivation and limitations are in [RBTO/README.md](RBTO/README.md) (in Vietnamese).
+
+Requirements: Julia 1.10 with `NearestNeighbors`, `Kronecker` and `LazyGrids`, plus `CairoMakie` for the example's figures.
+
+Verify the sensitivities (finite differences) and FORM (exact solutions, Monte Carlo):
+
+```
+julia --startup-file=no RBTO/verify_rbto.jl
+```
+
+Run the 2D cantilever example. It compares deterministic (DTO) and reliability-based designs, and writes to `outputs/RBTO_cantilever2d/`:
+
+```
+julia --startup-file=no -t 5 --gcthreads=5 run_RBTO_cantilever2d.jl
+```
 
 ## Notes
 

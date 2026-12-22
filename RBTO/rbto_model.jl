@@ -129,6 +129,15 @@ function eval_G(ls::DisplacementLS, S::RBTOState, x)
     return 1 - d / ls.limit, [-a / (E * ls.limit); d / (E * ls.limit)]
 end
 
+# G for a batch of samples (columns of Xs), used by Monte Carlo
+function eval_G_batch(ls::ComplianceLS, S::RBTOState, Xs)
+    P = Xs[1:end-1, :]
+    q = vec(sum(P .* (S.A * P), dims=1))
+    return log.(ls.limit .* Xs[end, :] ./ q)
+end
+eval_G_batch(ls::DisplacementLS, S::RBTOState, Xs) =
+    1 .- (Xs[1:end-1, :]' * S.D[:, ls.out]) ./ (Xs[end, :] .* ls.limit)
+
 # ---- partial derivative dG/d(dv) at fixed x (adjoint method, no extra solve) ----------------
 # dK/d(stiff_e) = Ke0, hence  d(w'K0 v)/d(stiff_e) contributes  -w_e' Ke0 v_e.
 function element_bilinear(M::RBTOModel, w, v)

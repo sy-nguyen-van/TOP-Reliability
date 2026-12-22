@@ -105,7 +105,9 @@ const LIMITS = [ComplianceLS(2.2 * C_MEAN), DisplacementLS(1.6 * D_MEAN, 1)]
         end
 
         @testset "$name: FORM vs Monte Carlo" begin
-            pf, cov = monte_carlo_pf(x -> eval_G(ls, S0, x)[1], X; n=2 * 10^6)
+            xs = [u2x(X, randn(RNG, 3)) for _ in 1:5]
+            @test eval_G_batch(ls, S0, reduce(hcat, xs)) ≈ [gfun(x)[1] for x in xs]
+            pf, cov = monte_carlo_pf(Xs -> eval_G_batch(ls, S0, Xs), X; n=2 * 10^6)
             @printf("%-15s Pf(MC) = %.3e (cov %.1f%%), Pf(FORM) = %.3e\n", name, pf, 100cov,
                 failure_probability(r.beta))
             # FORM linearizes the failure surface; 15% is an engineering tolerance on Pf

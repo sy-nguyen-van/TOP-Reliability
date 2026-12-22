@@ -95,13 +95,19 @@ end
 
 failure_probability(beta) = norm_cdf(-beta)
 
-"Crude Monte Carlo estimate of P(G <= 0). Returns (Pf, coefficient of variation)."
-function monte_carlo_pf(Gonly, X::RandomVector; n=10^6, rng=Random.MersenneTwister(1))
-    nf = 0
-    u = zeros(length(X))
-    for _ in 1:n
-        randn!(rng, u)
-        nf += Gonly(u2x(X, u)) <= 0
+"""
+Crude Monte Carlo estimate of P(G <= 0). Returns (Pf, coefficient of variation).
+`Gbatch` maps a matrix of samples (one sample per column) to the vector of G values.
+"""
+function monte_carlo_pf(Gbatch, X::RandomVector; n=10^6, rng=Random.MersenneTwister(1), batch=10^4)
+    nf, done = 0, 0
+    while done < n
+        Z = X.L * randn(rng, length(X), min(batch, n - done))
+        for (i, d) in enumerate(X.rv), k in axes(Z, 2)
+            Z[i, k] = z2x(d, Z[i, k])[1]
+        end
+        nf += count(<=(0), Gbatch(Z))
+        done += size(Z, 2)
     end
     pf = nf / n
     return pf, nf == 0 ? Inf : sqrt((1 - pf) / nf)

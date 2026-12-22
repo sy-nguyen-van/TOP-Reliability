@@ -1,5 +1,5 @@
 # Reliability-based topology optimization of a 2D cantilever, compared with deterministic designs.
-# Run:  julia --startup-file=no -t 5 run_RBTO_cantilever2d.jl
+# Run:  julia --startup-file=no -t 5 --gcthreads=5 run_RBTO_cantilever2d.jl
 include("RBTO/RBTO.jl")
 using CairoMakie, DelimitedFiles
 
@@ -20,8 +20,8 @@ xm = mean_vector(X)
 S_solid = analyze(M, ones(M.FE.n_elem), 1.0)
 C_solid = dot(xm[1:2], S_solid.A * xm[1:2]) / xm[3]
 d_solid = dot(S_solid.D[:, 1], xm[1:2]) / xm[3]
-compl = ComplianceLS(8 * C_solid)
-disp = DisplacementLS(7 * d_solid, 1)
+compl = ComplianceLS(6 * C_solid)
+disp = DisplacementLS(3.8 * d_solid, 1)
 @printf("Solid domain: C = %.3f N.mm, d = %.5f mm.  Limits: C <= %.3f N.mm, d <= %.5f mm\n",
     C_solid, d_solid, compl.limit, disp.limit)
 
@@ -30,10 +30,10 @@ C1 = LimitState[compl]
 C2 = LimitState[compl, disp]
 cases = [
     ("DTO (mean values)", C1, (mode=:DTO,)),
-    ("RBTO-RIA b=2", C1, (mode=:RIA, beta_t=2.0)),
-    ("RBTO-RIA b=3", C1, (mode=:RIA, beta_t=3.0)),
-    ("RBTO-PMA b=3", C1, (mode=:PMA, beta_t=3.0)),
-    ("RBTO-RIA b=3, C+d", C2, (mode=:RIA, beta_t=3.0)),
+    ("RBTO-RIA β=2", C1, (mode=:RIA, beta_t=2.0)),
+    ("RBTO-RIA β=3", C1, (mode=:RIA, beta_t=3.0)),
+    ("RBTO-PMA β=3", C1, (mode=:PMA, beta_t=3.0)),
+    ("RBTO-RIA β=3, C+d", C2, (mode=:RIA, beta_t=3.0)),
 ]
 results = Vector{RBTOResult}(undef, length(cases))
 t = @elapsed Threads.@threads :dynamic for i in eachindex(cases)
@@ -51,7 +51,7 @@ function assess(r, limits, seed)
         sols = [form_ria(g, X; u0=k == 0 ? zeros(3) : 2 * randn(rng, 3)) for k in 0:10]
         ok = filter(s -> s.converged, sols)
         beta = isempty(ok) ? NaN : ok[argmin([abs(s.beta) for s in ok])].beta
-        pf, cov = monte_carlo_pf(x -> g(x)[1], X; n=2 * 10^6, rng=rng)
+        pf, cov = monte_carlo_pf(Xs -> eval_G_batch(ls, r.state, Xs), X; n=5 * 10^6, rng=rng)
         (ls=ls isa ComplianceLS ? "C" : "d", beta=beta, pf=pf, cov=cov)
     end
 end
@@ -79,7 +79,7 @@ end
 
 ## ============== Figures =========================================
 xs, ys = range(0, 100, length=M.nel[1] + 1), range(0, 50, length=M.nel[2] + 1)
-fig = Figure(size=(1100, 620))
+fig = Figure(size=(1100, 480))
 for (i, r) in enumerate(results)
     b = checks[i][1].beta
     ax = Axis(fig[(i-1)÷3+1, (i-1)%3+1], aspect=DataAspect(), titlesize=13,
